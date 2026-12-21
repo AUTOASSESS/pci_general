@@ -781,10 +781,13 @@ namespace explorer
       double delta_yaw = std::abs(wp_yaw - current_yaw);
       truncateYaw(delta_yaw);
 
-      double delta_pitch = std::abs(wp_pitch - current_cam_pitch_);
-      truncateYaw(delta_pitch);
-      // std::cout << "wp_dist: " << wp_dist << ", dist_thr: " << dist_thr << ", delta_yaw: " << delta_yaw << ", yaw_thr: " << yaw_thr << ", delta_pitch: " << delta_pitch << ", path_thr: " << path_progression_pitch_thr_ << std::endl;
-      if (wp_dist <= dist_thr && delta_yaw <= yaw_thr && delta_pitch <= path_progression_pitch_thr_)
+      const double pitch_age_s = cam_pitch_at_.isZero() ? INFINITY
+                                                        : (ros::Time::now() - cam_pitch_at_).toSec();
+      if (pitch_age_s > pitch_gate::kStaleS)
+        ROS_WARN_THROTTLE(10.0, "PCI: no fresh cam_pitch: the carrot does not wait for the gimbal");
+      const bool pitch_ok = pitch_gate::passes(wp_pitch, current_cam_pitch_, pitch_age_s,
+                                               path_progression_pitch_thr_);
+      if (wp_dist <= dist_thr && delta_yaw <= yaw_thr && pitch_ok)
       {
         ++path_waypoint_ind_;
         if (path_waypoint_ind_ >= executing_path_.size())
@@ -851,7 +854,10 @@ namespace explorer
 
   void PCIGeneral::camPitchCallback(const sensor_msgs::JointState &state)
   {
+    if (state.position.empty())
+      return;
     current_cam_pitch_ = state.position[0];
+    cam_pitch_at_ = ros::Time::now();
   }
 
   double PCIGeneral::getEndPointDistanceAlongPath(

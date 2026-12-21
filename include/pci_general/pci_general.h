@@ -19,6 +19,7 @@
 #include <trajectory_msgs/MultiDOFJointTrajectory.h>
 #include "planner_control_interface/pci_manager.h"
 #include "planner_msgs/RobotStatus.h"
+#include "pci_general/pitch_gate.h"
 #include <fstream>
 #include <string>
 
@@ -280,7 +281,8 @@ class PCIGeneral : public PCIManager {
   trajectory_msgs::MultiDOFJointTrajectoryPoint trajectory_point_msg_;
   nav_msgs::Path output_path_;
 
-  double current_cam_pitch_;
+  double current_cam_pitch_ = 0.0;
+  ros::Time cam_pitch_at_;  // zero until the first cam_pitch
 
   int n_seq_;
   int wp_curr_;
