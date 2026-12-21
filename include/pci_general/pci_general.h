@@ -296,7 +296,8 @@ class PCIGeneral : public PCIManager {
   double mission_start_time_ = -1.0;
   const double kVelMax = 2.0;
   const double kVelMin = 0.2;
-  // Each executed point's tolerance: a tight path point's, or a tight segment's, else 0.
+  static constexpr double kBetweenTight = -1.0;  // an executed point between two tight path points
+  // Each executed point's tolerance: a tight point's, kBetweenTight between two, else 0.
   static std::vector<double> pointTolerances(const std::vector<geometry_msgs::Pose> &path,
                                              const std::vector<double> &tolerances,
                                              const std::vector<geometry_msgs::Pose> &executed);

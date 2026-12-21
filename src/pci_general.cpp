@@ -774,8 +774,11 @@ namespace explorer
         dist_thr = end_thr;
       }
 
-      if (path_waypoint_ind_ < executing_tolerances_.size() && executing_tolerances_[path_waypoint_ind_] > 0.0)
-        dist_thr = executing_tolerances_[path_waypoint_ind_];  // a manhole pass's point
+      const double tight = path_waypoint_ind_ < executing_tolerances_.size() ? executing_tolerances_[path_waypoint_ind_] : 0.0;
+      if (tight > 0.0)
+        dist_thr = tight;  // a manhole pass's point
+      else if (tight == kBetweenTight)
+        dist_thr = std::min(dist_thr, prog_min);  // in a manhole pass: never faster than at a turn
       double wp_dist = calculateDistance(current_pose_, executing_path_[path_waypoint_ind_]);
       
       double delta_yaw = std::abs(wp_yaw - current_yaw);
@@ -904,7 +907,7 @@ namespace explorer
                                                   const std::vector<double> &tolerances,
                                                   const std::vector<geometry_msgs::Pose> &executed)
   {
-    constexpr double kOnSegmentM = 0.01;
+    constexpr double kOnPointM = 0.01;
     std::vector<double> result(executed.size(), 0.0);
     if (tolerances.size() != path.size())
       return result;
@@ -913,17 +916,17 @@ namespace explorer
     {
       if (tolerances[i] <= 0.0)
         continue;
-      // The point alone, or the segment to the next one when both are tight.
-      const bool segment = i + 1 < path.size() && tolerances[i + 1] > 0.0;
-      const double tol = segment ? std::min(tolerances[i], tolerances[i + 1]) : tolerances[i];
       const Eigen::Vector3d s = at(path[i]);
+      const bool segment = i + 1 < path.size() && tolerances[i + 1] > 0.0;
       const Eigen::Vector3d d = segment ? Eigen::Vector3d(at(path[i + 1]) - s) : Eigen::Vector3d::Zero();
       for (size_t j = 0; j < executed.size(); ++j)
       {
         const Eigen::Vector3d p = at(executed[j]);
+        if ((s - p).norm() <= kOnPointM && (result[j] <= 0.0 || tolerances[i] < result[j]))
+          result[j] = tolerances[i];  // the tight point itself
         const double t = d.squaredNorm() > 0.0 ? std::max(0.0, std::min(1.0, (p - s).dot(d) / d.squaredNorm())) : 0.0;
-        if ((s + t * d - p).norm() <= kOnSegmentM && (result[j] <= 0.0 || tol < result[j]))
-          result[j] = tol;
+        if (segment && result[j] == 0.0 && (s + t * d - p).norm() <= kOnPointM)
+          result[j] = kBetweenTight;  // between two tight points: the turn's lead
       }
     }
     return result;
